@@ -1,7 +1,7 @@
-// Windows: a crash report in ddx.log. The first fatal exception (an access violation, illegal instruction or stack
-// overflow, the game's or ours) logs its code, where it happened and the code addresses found on the stack, each as
-// module+offset (Darkest.exe offsets are the RVAs syms_win.c uses), then lets the game handle it as before. A vectored
-// handler, so it runs before the game's own crash handling. (macOS writes its own crash reports.)
+// Windows: a crash report in ddx.log. The first fatal exception (an access violation, illegal instruction, stack
+// overflow or C runtime abort, the game's or ours) logs its code, where it happened and the code addresses found on
+// the stack, each as module+offset (Darkest.exe offsets are the RVAs syms_win.c uses), then lets the game handle it as
+// before. A vectored handler, so it runs before the game's own crash handling. (macOS writes its own crash reports.)
 #include "common.h"
 #ifdef _WIN32
 #include <windows.h>
@@ -46,8 +46,13 @@ static LONG WINAPI on_crash(EXCEPTION_POINTERS *e) {
     static volatile LONG once;
     const EXCEPTION_RECORD *r = e->ExceptionRecord;
     DWORD code = r->ExceptionCode;
+    // also the C runtime's aborts: an invalid parameter (the STL freeing a buffer whose header is wrong, ...),
+    // a heap corruption, a stack buffer overrun
     if (code != EXCEPTION_ACCESS_VIOLATION && code != EXCEPTION_ILLEGAL_INSTRUCTION &&
-        code != EXCEPTION_PRIV_INSTRUCTION && code != EXCEPTION_STACK_OVERFLOW)
+        code != EXCEPTION_PRIV_INSTRUCTION && code != EXCEPTION_STACK_OVERFLOW &&
+        code != EXCEPTION_INT_DIVIDE_BY_ZERO &&
+        code != 0xC0000417 /* STATUS_INVALID_CRT_PARAMETER */ && code != 0xC0000374 /* STATUS_HEAP_CORRUPTION */ &&
+        code != 0xC0000409 /* STATUS_STACK_BUFFER_OVERRUN */)
         return EXCEPTION_CONTINUE_SEARCH;
     if (InterlockedExchange(&once, 1))
         return EXCEPTION_CONTINUE_SEARCH;
@@ -67,7 +72,7 @@ static LONG WINAPI on_crash(EXCEPTION_POINTERS *e) {
     // the stack: code addresses (return addresses, mostly) in the first 512 slots, newest first
     const uint64_t *sp = (const uint64_t *)(uintptr_t)c->Rsp;
     int shown = 0;
-    for (int i = 0; i < 512 && shown < 24; i++) {
+    for (int i = 0; i < 512 && shown < 40; i++) {
         if (!is_readable(sp + i))
             break;
         if (!is_code(sp[i]))
