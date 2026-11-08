@@ -4,7 +4,7 @@
 // - The rng: the game's global `Rules` (a prng_minstd), which town, camping and debug code pass to these functions.
 // - HP: Actor::ApplyHealthDamage(rng, amount, eDamageType const&, unsigned 0, eDamageSourceType const&, bool 0,
 //   Actor* attacker) as the debug key and camping call it; types by id: GetDamageTypeFromId /
-//   GetDamageSourceTypeFromId. Actor::ApplyHealthHeal(rng, amount, Actor const* healer, Heal::Source type, bool 1)
+//   GetDamageSourceTypeFromId. Actor::ApplyHealthHeal(rng, amount, Actor const* healer, Heal::Source type, bool 1, bool 0)
 //   (Heal::Source::GetTypeFromId).
 // - Stress: Actor::ApplyStressDamage / ApplyStressHeal(rng, amount, Actor const* source, Stress::Source type)
 //   (Stress::Source::GetTypeFromId).
@@ -49,7 +49,7 @@ static void *g_rules;
 static void **g_raid;
 static void (*g_damage)(void *actor, void *rng, float amount, const int *type, unsigned, const int *source, bool,
                         void *attacker);
-static float (*g_heal)(void *actor, void *rng, float amount, const void *healer, int source, bool);
+static float (*g_heal)(void *actor, void *rng, float amount, const void *healer, int source, bool, bool);
 static float (*g_stress)(void *actor, void *rng, float amount, const void *source, int type);
 static float (*g_stress_heal)(void *actor, void *rng, float amount, const void *source, int type);
 static int (*g_damage_type)(const char *), (*g_damage_source)(const char *), (*g_heal_source)(const char *),
@@ -88,7 +88,7 @@ static bool ready(void) {
     g_rules = sym("Rules");
     g_raid = (void **)sym("_ZN4Raid10s_InstanceE");
     S(g_damage, "_ZN5Actor17ApplyHealthDamageER11prng_minstdfRK11eDamageTypejRK17eDamageSourceTypebPS_");
-    S(g_heal, "_ZN5Actor15ApplyHealthHealER11prng_minstdfPKS_N4Heal6Source5Types5eTypeEb");
+    S(g_heal, "_ZN5Actor15ApplyHealthHealER11prng_minstdfPKS_N4Heal6Source5Types5eTypeEbb");
     S(g_stress, "_ZN5Actor17ApplyStressDamageER11prng_minstdfPKS_N6Stress6Source5Types5eTypeE");
     S(g_stress_heal, "_ZN5Actor15ApplyStressHealER11prng_minstdfPKS_N6Stress6Source5Types5eTypeE");
     S(g_damage_type, "_Z19GetDamageTypeFromIdPKc");
@@ -177,7 +177,7 @@ bool game_damage(void *actor, float amount, const char *type, const char *source
 bool game_heal(void *actor, float amount, const void *healer, const char *source) {
     if (!actor || !(amount > 0) || !ready() || !g_heal)
         return false;
-    g_heal(actor, g_rules, amount, healer, type_of(g_heal_source, source), true);
+    g_heal(actor, g_rules, amount, healer, type_of(g_heal_source, source), true, false);
     return true;
 }
 

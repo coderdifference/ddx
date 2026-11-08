@@ -26,16 +26,16 @@
 #define ACTOR_BUFF_GROUP         GL(0x460, 0x460)           // Buff::Group: vector<Buff::GroupEntry>
 #define ACTOR_STATS              GL(0x490, 0x490)           // combat stats, ACTOR_STAT_SIZE each
 #define ACTOR_STAT_SIZE          GL(0x68, 0x68)
-#define ACTOR_RANK               GL(0x1018, 0x1018) // rank (party position)
-#define ACTOR_HP                 GL(0x1038, 0x1038) // current HP (float)
-#define ACTOR_SPRITE             GL(0x1058, 0x1050) // SpineSprite* (SetSpriteAnimation, SetStance)
-#define ACTOR_EFFECT_SET         GL(0x11b0, 0x11d8) // a skill's effect list to use (GetSkillEffects)
-#define ACTOR_TRAIT              GL(0x11b8, 0x11e0) // the trait's id hash: affliction, else 0
-#define ACTOR_TRAIT_ALT          GL(0x11bc, 0x11e4) // ... virtue
-#define ACTOR_PENDING_AFFLICTION GL(0x11c0, 0x11e8)
-#define ACTOR_PENDING_VIRTUE     GL(0x11c4, 0x11ec)
-#define ACTOR_TRINKETS           GL(0x1200, 0x1210) // Inventory::System of equipped trinkets
-#define ACTOR_STRESS             GL(0x1274, 0x128c) // current stress (float)
+#define ACTOR_RANK               GL(0x1088, 0x1088) // rank (party position)
+#define ACTOR_HP                 GL(0x10a8, 0x10a8) // current HP (float)
+#define ACTOR_SPRITE             GL(0x10c8, 0x10c0) // SpineSprite* (SetSpriteAnimation, SetStance)
+#define ACTOR_EFFECT_SET         GL(0x1220, 0x1248) // a skill's effect list to use (GetSkillEffects)
+#define ACTOR_TRAIT              GL(0x1228, 0x1250) // the trait's id hash: affliction, else 0
+#define ACTOR_TRAIT_ALT          GL(0x122c, 0x1254) // ... virtue
+#define ACTOR_PENDING_AFFLICTION GL(0x1230, 0x1258)
+#define ACTOR_PENDING_VIRTUE     GL(0x1234, 0x125c)
+#define ACTOR_TRINKETS           GL(0x1270, 0x1280) // Inventory::System of equipped trinkets
+#define ACTOR_STRESS             GL(0x12e4, 0x12fc) // current stress (float)
 // Actor vtable, byte offsets
 #define ACTOR_GET_CLASS   GL(0x38, 0x30)   // GetClass()
 #define ACTOR_IS_DEAD     GL(0x160, 0x158) // IsDead()
@@ -43,21 +43,21 @@
                                            // (GetBarkType)
 
 // ---------------------------------------------------------------- Hero, HeroClass, quirks
-#define HERO_NO_QUIRK_ACT_OUTS GL(0x127e, 0x1296) // bool: quirks' act-outs left out (and no
+#define HERO_NO_QUIRK_ACT_OUTS GL(0x12ee, 0x1306) // bool: quirks' act-outs left out (and no
                                                   // death loot: client_example)
-#define HERO_CLASS          GL(0x1298, 0x12b0)    // HeroClass* (Hero::Save's "heroClass")
-#define HERO_WEAPON_LEVEL   GL(0x12a4, 0x12bc)
-#define HERO_ARMOUR_LEVEL   GL(0x12a8, 0x12c0)
-#define HERO_ROSTER_ID      GL(0x12f4, 0x130c)       // Camping::SkillLogEntryId's first member
-#define HERO_QUIRKS         GL(0x12f8, 0x1310)       // std::vector<Hero::QuirkInstance>
+#define HERO_CLASS          GL(0x1308, 0x1320)    // HeroClass* (Hero::Save's "heroClass")
+#define HERO_WEAPON_LEVEL   GL(0x1314, 0x132c)
+#define HERO_ARMOUR_LEVEL   GL(0x1318, 0x1330)
+#define HERO_ROSTER_ID      GL(0x1364, 0x137c)       // Camping::SkillLogEntryId's first member
+#define HERO_QUIRKS         GL(0x1368, 0x1380)       // std::vector<Hero::QuirkInstance>
 #define HERO_RESOLVE_SLOT   GL(0x170 / 8, 0x168 / 8) // vtable slot: resolve level (float)
 #define QUIRK_SIZE          GL(0x38, 0x38)           // Hero::QuirkInstance: Quirk::Class const* at 0
 #define QUIRK_LOCKED        GL(0x2a, 0x2a)
 #define QUIRKCLASS_HASH     GL(0x40, 0x40) // its id's hash (Hero::GetQuirkIndex)
 #define QUIRKCLASS_POSITIVE GL(0x50, 0x50)
-#define QUIRKCLASS_DISEASE  GL(0x51, 0x51)             // (Hero::AddQuirk 0x5c45a0)
+#define QUIRKCLASS_DISEASE  GL(0x51, 0x51)             // (Hero::AddQuirk 0x5cee30)
 #define QUIRKCLASS_BUFFS    GL(0xb0, 0xa8)             // std::vector<Buff::Instance>
-#define QUIRKCLASS_ACT_OUTS GL(0x1c8, 0x1c0)           // ActOut::Data
+#define QUIRKCLASS_ACT_OUTS GL(0x1d0, 0x1c8)           // ActOut::Data
 #define CLASS_ID            GL(0x08, WIN_AS_MAC(0x08)) // HeroClass / ActorClass: id (char[])
 #define CLASS_ID_HASH       GL(0xd0, WIN_AS_MAC(0xd0)) // HeroClass: id hash (Houndmaster check)
 #define CLASS_BUY           GL(0x9c, 0x9c)             // Inventory::ItemClass: price to buy, to sell
@@ -73,7 +73,7 @@
 #define ARMOUR_SIZE      GL(0x128, WIN_AS_MAC(0x128))
 #define ROW_FIELDS       GL(0x118, WIN_AS_MAC(0x118)) // a weapon or armour row's first stat field
 #define ROW_FIELDS_LEN   GL(0x14, WIN_AS_MAC(0x14))   // weapon: 0x118-0x12b; armour uses 0x118-0x127
-#define MONSTER_CLASS    GL(0x13e0, 0x13f8)
+#define MONSTER_CLASS    GL(0x1450, 0x1468)
 #define TRAIT_HASH       GL(0x40, 0x40) // Trait::Type
 #define TRAIT_OVERSTRESS GL(0x4c, 0x4c) // overstress_type's hash
 #define TRAIT_ACT_OUTS   GL(0xd0, 0xd0) // ActOut::Data
@@ -92,24 +92,24 @@
 #define SKILL_CRIT         GL(0x384, WIN_AS_MAC(0x384)) // .crit (float)
 #define SKILL_IS_RIPOSTE   GL(0x3ad, 0x3ad)             // GetIsRiposteSkill / SetIsRiposteSkill
 #define SKILL_BASE_EFFECTS GL(0x3d0, 0x3c8)             // (ActorCombatSkill::LoadDefinition's ".effect")
-#define SKILL_BASE_DMG     GL(0x43c, 0x41c)             // .dmg (GetBaseDamageModifier)
-#define SKILL_LEVEL_SIZE   GL(0x530, 0x508)             // HeroCombatSkill
+#define SKILL_BASE_DMG     GL(0x440, 0x420)             // .dmg (GetBaseDamageModifier)
+#define SKILL_LEVEL_SIZE   GL(0x538, 0x510)             // HeroCombatSkill
 
 // ---------------------------------------------------------------- effects and buffs
 #define EFFECT_HEAL          GL(0xc8, WIN_AS_MAC(0xc8)) // .heal (float; LoadSideEffects)
 #define EFFECT_HEALSTRESS    GL(0xd4, 0xd4)             // (Windows: LoadSideEffects 0x4e724e)
-#define EFFECT_DOT_POISON    GL(0x130, 0x130)
-#define EFFECT_DOT_BLEED     GL(0x134, 0x134)
-#define EFFECT_DURATION      GL(0x154, WIN_AS_MAC(0x154))
-#define EFFECT_BUFF_HASHES   GL(0x348, WIN_AS_MAC(0x348)) // std::vector<unsigned> buff id hashes
-#define EFFECT_SWAP          GL(0x360, WIN_AS_MAC(0x360)) // "swap source and target"; the name is at 0
-#define EFFECT_DURATION_TYPE GL(0x3b0, WIN_AS_MAC(0x3b0)) // .buff_duration_type (DoT: before_turn)
-#define BUFF_ENTRY_SIZE      GL(0x1d8, 0x1d8)             // Buff::GroupEntry: guid at 0, Buff::Instance
+#define EFFECT_DOT_POISON    GL(0x134, 0x134)
+#define EFFECT_DOT_BLEED     GL(0x138, 0x138)
+#define EFFECT_DURATION      GL(0x1cc, 0x1cc)
+#define EFFECT_BUFF_HASHES   GL(0x3c8, 0x3c8) // std::vector<unsigned> buff id hashes
+#define EFFECT_SWAP          GL(0x3e0, 0x3e0) // "swap source and target"; the name is at 0
+#define EFFECT_DURATION_TYPE GL(0x430, 0x430) // .buff_duration_type (DoT: before_turn)
+#define BUFF_ENTRY_SIZE      GL(0x418, 0x418)             // Buff::GroupEntry: guid at 0, Buff::Instance
 #define BUFF_ENTRY_INSTANCE  GL(8, WIN_AS_MAC(8))         // at 8
 #define BUFF_ENTRY_SOURCE    GL(0x5c, WIN_AS_MAC(0x5c))   // = BUFF_ENTRY_INSTANCE + BUFF_SOURCE
 #define BUFF_ENTRY_SOURCE_ID GL(0x60, 0x60)               // = BUFF_ENTRY_INSTANCE + BUFF_SOURCE_ID
 #define BUFF_ENTRY_ID        GL(0x69, 0x69)               // = BUFF_ENTRY_INSTANCE + BUFF_ID
-#define BUFF_INSTANCE_SIZE   GL(0x1d0, 0x1d0)
+#define BUFF_INSTANCE_SIZE   GL(0x410, 0x410)
 #define BUFF_STAT            GL(0x00, 0x00) // Buff::Instance: Buff::Stat::Types
 #define BUFF_AMOUNT          GL(0x48, 0x48)
 #define BUFF_DURATION        GL(0x4c, 0x4c) // amount left (rounds, battles; -1: none)
@@ -174,7 +174,7 @@
 #define ACT_OUT_RAID_LIMIT          GL(0xa8, 0xa8)        // 0: none
 #define ACT_OUT_SIZE                GL(0xb0, 0xb0)
 #define CAMP_SKILL_ID               GL(0x08, 0x08) // Camping::SkillClass: id (char[]) (PerformCampingSkill
-                                                   // 0x5bce30)
+                                                   // 0x5c7420)
 #define CAMP_SKILL_LOG_A GL(0x48, 0x48)            // the two members Camp::LogSkill records
 #define CAMP_SKILL_LOG_B GL(0x4c, 0x4c)
 #define CAMP_SKILL_COST  GL(0x50, 0x50)   // respite cost (int)
@@ -189,7 +189,7 @@
 #define SCOUTING_DEPTH   GL(0x04, 0x04) // PropInteractionResultData (scouting): an ASCII digit
 #define QUEST_DIFFICULTY GL(0x118, 0x118)
 #define QUEST_LENGTH     GL(0x11c, 0x11c)
-#define QUEST_REWARDS    GL(0x170, 0x160)      // (Windows: GenerateQuestRewards 0x575000)
+#define QUEST_REWARDS    GL(0x170, 0x160)      // (Windows: GenerateQuestRewards 0x57ebf0)
 #define QUEST_SIZE       GL(0x300, 0x2f0)      // Quest::GeneratedQuest (Windows: its loop step)
 #define LOOT_RESULT      GL(0x100, 0x100)      // Loot::System: the result inventory (the loot window)
 #define LOOT_ITEMS       GL(0x30, 0x28)        // ... the item queue (QueueGenerateItem's inventory)
@@ -225,9 +225,9 @@
 #define ITEMCLASS_TRINKET_ID       GL(0x84, 0x84)
 #define ITEMCLASS_STACK_LIMIT      GL(0x88, 0x88)
 #define ITEMCLASS_STACK_MODIFIABLE GL(0x99, 0x99)
-#define TRINKETCLASS_CLASSES       GL(0x278, WIN_AS_MAC(0x278)) // std::vector<unsigned> of hero class id hashes (empty:
+#define TRINKETCLASS_CLASSES       GL(0x2d8, WIN_AS_MAC(0x2d8)) // std::vector<unsigned> of hero class id hashes (empty:
                                                                 // any)
-#define TRINKETCLASS_RARITY       GL(0x324, 0x324)              // the rarity's hash
+#define TRINKETCLASS_RARITY       GL(0x384, 0x384)              // the rarity's hash
 #define SYSTEM_ITEMS              GL(0x08, 0x08)                // Inventory::System: std::vector<Inventory::Item>
 #define SYSTEM_CONFIG             GL(0x20, 0x20)                // its config type's hash
 #define SYSTEM_FILLED             GL(0x24, 0x24)                // its filled slot count (RemoveSlotItem recounts it)
@@ -242,8 +242,8 @@
 #define ROSTER_ENTRIES            GL(0x20, 0x20) // std::vector<Roster::Entry*> (Windows: stash_view.c's walk)
 #define ROSTER_ENTRY_HERO         GL(0x10, 0x08)
 #define ENTRY_HERO                GL(0x10, 0x08)     // a stash unequip entry
-#define ENTRY_STATUS              GL(0x1520, 0x1540) // 3: skipped by UnequipAllTrinkets
-#define ENTRY_TRINKETS_CHANGED    GL(0x159c, 0x15bc)
+#define ENTRY_STATUS              GL(0x1590, 0x15b0) // 3: skipped by UnequipAllTrinkets
+#define ENTRY_TRINKETS_CHANGED    GL(0x160c, 0x162c)
 #define INPUT_DRAG                GL(0x1b0, 0x1b0)
 #define IFACE_SYSTEM              GL(0x08, 0x08) // InventorySystemInterface: Inventory::System*
 #define IFACE_SLOTS               GL(0x10, 0x10) // std::vector<InventorySlotInterface*>
@@ -258,7 +258,7 @@
 #define EQUIP_DRAG_HERO    GL(0x600, 0x600)      // EquipmentDragData: the hero (SetHero)
 #define ASSETS_RARITIES    GL(0x1bb0, 0x1bb0)    // UI::CampaignAssets: std::vector of trinket rarity
                                                  // entries (0x18 bytes: hash, texture at +8)
-#define CELL_INVENTORY   GL(0x28, 0x18)          // (Windows: InventoryItemSlotInterface::OnDrop 0x7e22f0)
+#define CELL_INVENTORY   GL(0x28, 0x18)          // (Windows: InventoryItemSlotInterface::OnDrop 0x7eebb0)
 #define CELL_ITEM        GL(0x30, 0x20)
 #define LAMBDA_INVENTORY GL(0x10, 0x10)   // the sell callback's Inventory::System*
 #define WAGON_BUY_STOCK  GL(0x10, 0x08)   // the Nomad Wagon's buy lambda: its stock
@@ -281,7 +281,7 @@
 
 // ---------------------------------------------------------------- town panels and assets
 #define ASSETS_TREES_OFFSET     GL(0x324, 0x35c) // TownUI::Assets: upgrade_trees_offset (vec2)
-#define ASSETS_TREES_SPACING    GL(0x32c, 0x364) // upgrade_trees_spacing (vec2) (Windows: GetChildPanelOffset 0x661580)
+#define ASSETS_TREES_SPACING    GL(0x32c, 0x364) // upgrade_trees_spacing (vec2) (Windows: GetChildPanelOffset 0x66d880)
 #define ASSETS_HIGHLIGHT_OFFSET GL(0xec8, 0xec8) // UI::CampaignAssets: the highlight's place by the icon
 #define ASSETS_SELL_TEXT_POS    GL(0x1b58, 0x1b58) // TownUI::Assets: "Sell for:" (vec2)
 #define ASSETS_SELL_PRICE_POS   GL(0x1b64, 0x1b64)

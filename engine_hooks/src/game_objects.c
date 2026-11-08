@@ -336,16 +336,16 @@ void game_resistance_set_maximum(int type, bool flag, float value) {
         v[1] = value;
 }
 bool game_actor_health_heal(void *target, void *battle, float amount, const void *source, const char *id) {
-    static float (*fn)(void *, void *, float, const void *, int, bool);
+    static float (*fn)(void *, void *, float, const void *, int, bool, bool);
     static int (*type)(const char *);
     if (!fn)
-        *(void **)&fn = sym("_ZN5Actor15ApplyHealthHealER11prng_minstdfPKS_N4Heal6Source5Types5eTypeEb");
+        *(void **)&fn = sym("_ZN5Actor15ApplyHealthHealER11prng_minstdfPKS_N4Heal6Source5Types5eTypeEbb");
     if (!type)
         *(void **)&type = sym("_ZN4Heal6Source13GetTypeFromIdEPKc");
     int t = type && id ? type(id) : -1;
     if (!target || !battle || !fn || t < 0 || t >= 15)
         return false;
-    fn(target, game_raid_random(battle), amount, source, t, true);
+    fn(target, game_raid_random(battle), amount, source, t, true, false);
     return true;
 }
 bool game_actor_stress_heal(void *target, void *battle, float amount, const void *source, const char *id) {
@@ -367,7 +367,7 @@ unsigned game_actor_capabilities(void) {
     if (ready)
         return mask;
     ready = true;
-    if (sym("_ZN5Actor15ApplyHealthHealER11prng_minstdfPKS_N4Heal6Source5Types5eTypeEb") &&
+    if (sym("_ZN5Actor15ApplyHealthHealER11prng_minstdfPKS_N4Heal6Source5Types5eTypeEbb") &&
         sym("_ZN4Heal6Source13GetTypeFromIdEPKc"))
         mask |= 1;
     if (sym("_ZN5Actor15ApplyStressHealER11prng_minstdfPKS_N6Stress6Source5Types5eTypeE") &&

@@ -25,7 +25,8 @@ static void *(*g_create_timeline)(void);
 typedef void *(*HpDamageFn)(void *actor, void *prng, float amount, const int *type, unsigned u, const int *source,
                             bool b, void *source_actor);
 static HpDamageFn g_hp_damage_original, g_monster_hp_damage_original;
-static float (*g_hp_heal_original)(void *actor, void *prng, float amount, const void *source_actor, int source, bool b);
+static float (*g_hp_heal_original)(void *actor, void *prng, float amount, const void *source_actor, int source, bool b,
+                                   bool b2);
 static float (*g_stress_damage_original)(void *actor, void *prng, float amount, const void *source_actor, int source);
 static float (*g_stress_raw_original)(void *actor, void *prng, float amount);
 static float (*g_stress_heal_original)(void *actor, void *prng, float amount, const void *source_actor, int source);
@@ -95,7 +96,7 @@ static void *monster_hp_damage_hook(void *actor, void *prng, float amount, const
     return r;
 }
 
-static float hp_heal_hook(void *actor, void *prng, float amount, const void *source_actor, int source, bool b) {
+static float hp_heal_hook(void *actor, void *prng, float amount, const void *source_actor, int source, bool b, bool b2) {
     HookContext c = {
         .actor = actor,
         .target = actor,
@@ -105,7 +106,7 @@ static float hp_heal_hook(void *actor, void *prng, float amount, const void *sou
         .source = g_heal_types && source >= 0 && source < HEAL_SOURCES ? g_heal_types + source * HEAL_TYPE_SIZE : NULL};
     if (!emit_before("hp_heal", &c, false))
         return 0;
-    c.result = g_hp_heal_original(actor, prng, c.amount, source_actor, source, b);
+    c.result = g_hp_heal_original(actor, prng, c.amount, source_actor, source, b, b2);
     emit_after("hp_heal", &c);
     return c.result;
 }
@@ -183,7 +184,7 @@ void value_hooks_install(void) {
         static const uint8_t p[] = PROLOGUE_SUB8(0x78);
         *(void **)&g_hp_heal_original =
             install_hook("Actor::ApplyHealthHeal (hp_heal)",
-                         sym("_ZN5Actor15ApplyHealthHealER11prng_minstdfPKS_N4Heal6Source5Types5eTypeEb"),
+                         sym("_ZN5Actor15ApplyHealthHealER11prng_minstdfPKS_N4Heal6Source5Types5eTypeEbb"),
                          (void *)hp_heal_hook, p, sizeof p);
     }
     if (hook_wanted("stress_damage")) {

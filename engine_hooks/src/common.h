@@ -226,7 +226,7 @@ int actor_remove_buffs(void *actor, const char *const *patterns, int npatterns);
 int actor_remove_buffs_by_source_ids(void *actor, unsigned source, const unsigned *source_ids, int nsource_ids);
 unsigned hero_guid(const void *hero);
 unsigned monster_guid(const void *monster);
-unsigned hero_class_hash(const void *hero); // Hero+0x1298 -> HeroClass, id hash at +0xd0
+unsigned hero_class_hash(const void *hero); // Hero+HERO_CLASS -> HeroClass, id hash at +0xd0
 unsigned skill_id_hash(const void *skill);  // ActorCombatSkill+0x4c
 unsigned name_hash(const char *s);          // the game's string_hash(s, 0)
 const void *find_effect(const char *name);  // RuleBook::FindEffect(&Rules, name), NULL if none

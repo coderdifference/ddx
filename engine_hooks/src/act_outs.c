@@ -547,7 +547,7 @@ static void (*g_queue_halo)(void *display, void *actor, int halo, bool);
 static void (*g_queue_wait)(void *display, float seconds);
 static void (*g_queue_bark)(void *display, void *actor, const char *id, bool, bool, SourceId source);
 #endif
-static void (*g_heal)(void *actor, void *rng, float amount, const void *healer, int source, bool);
+static void (*g_heal)(void *actor, void *rng, float amount, const void *healer, int source, bool, bool);
 static void (*g_side_effect)(void *raid, void *actor, void *target, const char *effect); // Raid::QueueSideEffect
 static void (*g_process_side_effects)(void *raid);
 
@@ -688,7 +688,7 @@ void act_out_heal(void *target, void *actor, void *rng, float share) {
     float max_hp = actor_stat(target, "max_hp");
     if (!g_heal || !target || !(max_hp > 0) || !(share > 0))
         return;
-    g_heal(target, rng, max_hp * share, actor, HEAL_SOURCE_ACT_OUT, true);
+    g_heal(target, rng, max_hp * share, actor, HEAL_SOURCE_ACT_OUT, true, false);
 }
 
 void act_out_side_effect(void *actor, void *target, const char *effect) {
@@ -1066,7 +1066,7 @@ static void install_types(void) {
     *(void **)&g_queue_wait = sym("_ZN6RaidUI6Screen11RaidDisplay9QueueWaitEf");
     *(void **)&g_queue_bark =
         sym("_ZN6RaidUI6Screen11RaidDisplay9QueueBarkEP5Actor8c_stringbbN6ActOut16SourceIdentifierE");
-    *(void **)&g_heal = sym("_ZN5Actor15ApplyHealthHealER11prng_minstdfPKS_N4Heal6Source5Types5eTypeEb");
+    *(void **)&g_heal = sym("_ZN5Actor15ApplyHealthHealER11prng_minstdfPKS_N4Heal6Source5Types5eTypeEbb");
     *(void **)&g_side_effect = sym("_ZN4Raid15QueueSideEffectEP5ActorS1_8c_string");
     *(void **)&g_process_side_effects = sym("_ZN4Raid22ProcessSideEffectQueueEv");
     if (!g_set_last || !g_count_act_out || !g_result_of || !g_bark_chance_of || !g_burndown_of || !g_add_burndown ||

@@ -198,7 +198,7 @@ static void fake_wait(void *d, float s) {}
 static void fake_bark(void *d, void *actor, const char *id, bool a, bool b, SourceId s) {
     snprintf(g_bark, sizeof g_bark, "%s", id);
 }
-static void fake_heal(void *actor, void *rng, float amount, const void *healer, int source, bool x) {
+static void fake_heal(void *actor, void *rng, float amount, const void *healer, int source, bool x, bool y) {
     g_healed = actor;
     g_heal_amount = amount;
 }

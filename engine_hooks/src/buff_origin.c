@@ -479,7 +479,7 @@ static void lines_hook(void *tip, const PtrList *buffs, bool b, unsigned u, floa
 #define STAT_PROTECTION  3 // ActorCombatStat::Types
 #define STAT_PART_ARMOUR 3 // RaidStat::GetBuffAddValue: the armour part ("str_stat_base_armour")
 #ifdef _WIN32
-#define RESIST_TIP_CALL 0xb3d // SingleResistance 0x80d610 + this: GUI_Tooltip
+#define RESIST_TIP_CALL 0xb3d // SingleResistance 0x81a470 + this: GUI_Tooltip
 #else
 #define RESIST_TOTAL_CALL 0x14be // SingleResistance + this: its per-source GetTotalFromFiltredInstanceList
 #define RESIST_TIP_CALL   0x174c // SingleResistance + this: GUI_Tooltip
@@ -686,7 +686,7 @@ static void resist_tip(void *params, const void *ret, const uint8_t *caller) {
 #define TRAY_DD_RECOVERY    16   // Death's Door recovery: its lines open with their source (the header option)
 #define LINE_TEXT           256  // FixedLengthString<256>
 #ifdef _WIN32
-#define TRAY_HOTSPOT_CALL 0x25f4 // ShowBuffIconTooltip 0x6f08b0 + this: its GUI_HotSpot
+#define TRAY_HOTSPOT_CALL 0x2664 // ShowBuffIconTooltip 0x6fcd60 + this: its GUI_HotSpot
 #else
 #define TRAY_HOTSPOT_CALL 0x3b21 // ShowBuffIconTooltip + this: its GUI_HotSpot
 typedef struct {

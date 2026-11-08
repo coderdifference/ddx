@@ -146,7 +146,7 @@ static void tiles(UiLayout *l, const char *key, unsigned cols, unsigned rows, Ve
 // it takes the mouse wherever the hidden cell lies: a scrolled stash's top row took the tabs above it. With the
 // mouse that hot spot is never wanted (its cell is out of view), so it's skipped unless a controller is in use.
 #ifdef _WIN32
-#define GRID_HIDDEN_HOTSPOT 0xc94 // the call's offset in InventoryButtonGrid (0x7df1b4)
+#define GRID_HIDDEN_HOTSPOT 0xc94 // the call's offset in InventoryButtonGrid (0x7eba74)
 #else
 #define GRID_HIDDEN_HOTSPOT 0xaca // the call's offset in InventoryButtonGrid (macOS)
 #endif

@@ -306,8 +306,8 @@ static const char *icon_text(void *overlay, void *actor, int type, int *rounds, 
 // for each activation's popup twice in the frame. The drawing pass's call is skipped (a game bug fix).
 #define TRAY_LAMBDA "_ZZN13Overlay_Basic10ShowScreenERN6RaidUI6Screen11RaidDisplayEENK3$_5clEP5Actor4vec2b"
 #ifdef _WIN32
-#define TRAY_COUNT_CALL 0x121 // 0x6edc50: OnBuffActivate at 0x6edd71 and 0x6edf40
-#define TRAY_DRAW_CALL  0x2f0
+#define TRAY_COUNT_CALL 0x12a // 0x6fa070: OnBuffActivate at 0x6fa19a and 0x6fa3a4
+#define TRAY_DRAW_CALL  0x334
 #else
 #define TRAY_COUNT_CALL 0x11e
 #define TRAY_DRAW_CALL  0x404

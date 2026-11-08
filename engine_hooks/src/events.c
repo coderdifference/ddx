@@ -150,8 +150,9 @@ static uint64_t h_set_state(void *battle, int state) {
 // OnRoundEnd, OnCampStart, OnBattleAfterRetreat) into their callers, so mid-function hooks run those events where the
 // inlined code runs (syms_win.c; a hero loop's step, after that hero's part). UpdateBattleState writes two of the turn
 // steps itself (the Raid in rsi; the hook runs before the write, after the lock check): the step out of
-// bs_before_turn_wait_for_drag, and the jump to bs_after_turn that the stun case shares with the bark's lost turn
-// (state_changed tells them apart by the state left). battle_end: RaidDisplay::OnBattleFinish (its heroes' loop runs
+// bs_before_turn_wait_for_drag, and the jumps to bs_after_turn (the stun case, the bark's lost turn, a dead or missing
+// current actor: one shared write in the 0x6ab13309 build, three copies of it since 0x6ae4c882; state_changed tells
+// them apart by the state left). battle_end: RaidDisplay::OnBattleFinish (its heroes' loop runs
 // once per battle) and UpdateBattleState's $_18, macOS's two callers of Hero::OnBattleFinish in a normal battle.
 // act_outs_hold on the bark step: in h_set_state. Not yet on Windows: Wave::WaveLogic's calls (wave battles).
 static void *raid_battle_of(const Regs *r) {
@@ -184,13 +185,13 @@ static void m_finish_step(const Regs *r) {
     m_battle_end((void *)r->rbx);
 }
 static void m_round_end_step(const Regs *r) {
-    fire(EV_ROUND_END, (void *)r->rdi);
+    fire(EV_ROUND_END, *(void *const *)r->rbx); // the loop's Actor::OnRoundEnd call is done for the hero at [rbx]
 }
 static void m_camp_step(const Regs *r) {
     fire(EV_CAMP_START, (void *)r->rdi);
 }
 static void m_retreat_step(const Regs *r) {
-    fire(EV_BATTLE_RETREAT, (void *)r->rbx);
+    fire(EV_BATTLE_RETREAT, (void *)r->rdi);
 }
 
 static uint64_t (*o_display_finish)(void *display, bool victory);
@@ -245,6 +246,10 @@ void events_install(void) {
                      m_turn_start);
     install_mid_hook("RaidDisplay::UpdateBattleState (turn_start skipped by stun)",
                      sym("win:UpdateBattleState after turn"), m_after_turn);
+    install_mid_hook("RaidDisplay::UpdateBattleState (turn_start skipped, 2nd copy)",
+                     sym("win:UpdateBattleState after turn 2"), m_after_turn);
+    install_mid_hook("RaidDisplay::UpdateBattleState (turn_start skipped, 3rd copy)",
+                     sym("win:UpdateBattleState after turn 3"), m_after_turn);
     (void)h_round_end;
     (void)h_camp_start;
     (void)h_battle_start;
