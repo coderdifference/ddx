@@ -193,8 +193,9 @@ inv_slots_provider("raid", my_extra_slots);            // + slots for every part
 ## The stash view (`stash_view.c`)
 
 The estate stash as tabs, one per group of items, each with its own sorts, in place of the game's single sorted grid.
-Every item stays in the one storage; a tab only chooses what the grid shows and in which order, so a drop on the stash
-lands in the item's own tab whichever tab is open. Register in `*_install`, before `stash_view_install`:
+Every item stays in the shared storage, and a drop lands in the item's own tab whichever tab is open.
+Entering the Hamlet applies each tab's chosen sort to its occupied slots. Clicking a sort button reapplies the sort
+for that tab. Items added between sorts appear in storage order. Register in `*_install`, before `stash_view_install`:
 
 ```c
 static bool is_rune(const uint8_t *item, void *ud) {

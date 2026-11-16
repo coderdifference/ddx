@@ -1130,10 +1130,10 @@ static void fls512_assign(char *dst, const char *src) {
 static void fls128_assign(char *dst, const char *src) {
     snprintf(dst, 128, "%s", src ? src : "");
 }
-// ConfirmDialog::System::CloseEntry (inlined, as ShowEntry 0x7c7640 does it): the closing count (+0x20) goes up under
-// the System's mutex (an object at +0x18: lock in vtable slot 1, unlock slot 3); Update pops that many entries
+// ConfirmDialog answer callback (0x7c9530): increment the closing count under the System mutex.
+// Its vtable slot 1 locks and slot 3 unlocks; Update pops the pending entries.
 static void confirm_lock(uint8_t *sys, unsigned slot) {
-    void *m = *(void **)(sys + 0x18);
+    void *m = *(void **)(sys + SYS_MUTEX);
     (*(void (**)(void *))(*(uint8_t **)m + slot * 8))(m);
 }
 static void confirm_close_entry(uint8_t *sys) {
@@ -1144,10 +1144,10 @@ static void confirm_close_entry(uint8_t *sys) {
 // ConfirmDialog::System::BackoutOfCurrentEntry (inlined): with an entry queued and its back-out set, run it (MSVC
 // _Do_call, vtable slot 2) and close the entry
 static void confirm_backout(uint8_t *sys) {
-    uint8_t *const *ev = (uint8_t *const *)(sys + SYS_ENTRIES);
-    if (ev[0] == ev[1])
+    const uint8_t *front = ui_confirm_queue_entry(sys, false);
+    if (!front)
         return;
-    void *f = *(void **)(ev[0] + E_BACKOUT_F);
+    void *f = *(void *const *)(front + E_BACKOUT_F);
     if (!f)
         return;
     (*(void (**)(void *))(*(uint8_t **)f + 0x10))(f);
@@ -2324,8 +2324,9 @@ const WinSym g_win_syms[] = {
      5,
      {0x48, 0x89, 0x5C, 0x24, 0x08},
      NULL}, // mov [rsp+8], rbx
-    // Hero::~Hero: what the scalar deleting destructor (Hero vtable slot 0) calls; it stores the Hero vtable first
-    {"_ZN4HeroD2Ev", 0x5cc810, 5, {0x48, 0x89, 0x5C, 0x24, 0x10}, NULL}, // mov [rsp+0x10], rbx
+    // Hero::~Hero: the scalar deleting destructor (Hero vtable slot 0, RVA 0x4a26d0) calls this.
+    // RVA 0x5cc810 constructs a Hero and takes additional arguments.
+    {"_ZN4HeroD2Ev", 0x5cc880, 5, {0x48, 0x89, 0x5C, 0x24, 0x10}, NULL}, // mov [rsp+0x10], rbx
     // game_hooks.c sites ("site:<id>"). EstateSummary currency entry: in PreChildrenShowInternal's currency loop,
     // GetCurrencyClassFromIndex is inlined (mov rsi, [rdx+r8*8]); the site is right after it, the class in RSI
     // (macOS: RAX), before the same copy of its first 0x40 bytes and its hash (+0x40)
@@ -2675,7 +2676,7 @@ const WinSym g_win_syms[] = {
     {"_ZNK9Inventory4Item9GetIdHashEv", 0, 0, {0}, (void *)item_id_hash},
     {"_ZN6TownUI6Assets7CurrentEv", 0, 0, {0}, (void *)town_assets},
     // ui_confirm.c: EntryParameters (0x310: text 0, answers vector 0x200 (0x148-byte answers), two std::functions
-    // 0x218 / 0x258 (the back-out), four texture set pointers 0x2e8); PushEntry copies it into the System's vector of
+    // 0x218 / 0x258 (the back-out), four texture set pointers 0x2e8); PushEntry copies it into the System's deque of
     // 0x330-byte entries (8-byte header); the answers are freed by MSVC's std::_Deallocate, so they're allocated with
     // its std::_Allocate (0x235680: big blocks get an aligned header), which stands in for operator new here
     {"_ZN13ConfirmDialog15EntryParametersC1Ev", 0x7c6a50, 5, {0x48, 0x89, 0x4C, 0x24, 0x08}, NULL},

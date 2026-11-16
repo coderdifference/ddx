@@ -41,6 +41,7 @@ static void ddx_start(void) {
     buff_origin_install();
     crit_info_install();
     act_outs_install(); // before events_install: its battle_start / raid_start listeners
+    stash_view_listen(); // before events_install: reapply stash sorts on returning to town
     events_install();
     stats_install();
     tooltip_install();

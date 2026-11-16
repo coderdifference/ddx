@@ -34,24 +34,28 @@ void *game_inventory_cell_item(void *cell) {
     return cell ? *(void **)((uint8_t *)cell + CELL_ITEM) : NULL;
 }
 void *game_stash_empty_cell(void *realm) {
-    static unsigned (*slots)(const void *), (*count)(const void *);
+    static unsigned (*slots)(const void *);
     static uint8_t *(*item)(void *, unsigned);
-    static void *(*at)(void *, unsigned);
     if (!slots)
         *(void **)&slots = sym("_ZNK9Inventory6System17GetTotalSlotCountEv");
-    if (!count)
-        *(void **)&count = sym("_ZNK24InventorySystemInterface12GetSlotCountEv");
     if (!item)
         *(void **)&item = sym("_ZN9Inventory6System20GetItemFromSlotIndexEj");
-    if (!at)
-        *(void **)&at = sym("_ZN24InventorySystemInterface16GetSlotInterfaceEj");
     void *inv = game_estate_storage(), *iface = realm ? *(void **)((uint8_t *)realm + REALM_INTERFACE) : NULL;
-    if (!inv || !iface || !slots || !count || !item || !at)
+    if (!inv || !iface || !slots || !item || *(void **)((uint8_t *)iface + IFACE_SYSTEM) != inv)
         return NULL;
-    unsigned n = slots(inv), m = count(iface);
-    for (unsigned i = 0; i < n && i < m; i++)
-        if (*(int *)item(inv, i) <= 0)
-            return at(iface, i);
+    unsigned n = slots(inv);
+    for (unsigned i = 0; i < n; i++) {
+        uint8_t *entry = item(inv, i);
+        if (!entry || *(const int *)(entry + ITEM_AMOUNT) > 0)
+            continue;
+        uint8_t *slot = stash_view_storage_slot(iface, i);
+        if (!slot || *(void **)(slot + SLOT_ITEM) != entry || slot[SLOT_PICKED])
+            continue;
+        // OnDrop receives the drop-target base, which is offset from the slot on Windows.
+        uint8_t *target = slot + SLOT_DROP_THIS;
+        if (game_inventory_cell_inventory(target) == inv)
+            return target;
+    }
     return NULL;
 }
 bool ui_realm_header_split(const char *title, const char *blank, const char *texture, bool (*placement)(Vec2 *)) {

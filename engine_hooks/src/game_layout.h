@@ -404,8 +404,17 @@
     0x2f0 // the entry's texture set (frame 0, back button 0x18);
           // macOS reads UI::AppAssets instead
 #endif
-#define SYS_ENTRIES            GL(0x00, 0x00) // the dialog system: std::vector<Entry>
-#define SYS_CLOSING            GL(0x20, 0x20) // entries to pop at the next Update
+// Dialog system: libc++ vector on macOS, MSVC deque with one Entry per block on Windows.
+#ifdef _WIN32
+#define SYS_ENTRY_MAP      0x08
+#define SYS_ENTRY_MAP_SIZE 0x10
+#define SYS_ENTRY_OFFSET   0x18
+#define SYS_ENTRY_COUNT    0x20
+#define SYS_MUTEX          0x28
+#else
+#define SYS_ENTRIES 0x00
+#endif
+#define SYS_CLOSING GL(0x20, 0x30) // entries to pop at the next Update
 #define VALID_RESULT_SIZE      GL(0x40, 0x40) // Battle::SkillValidResult (bools at 0, 8, 0x10, 0x18)
 #define VALID_HP_OK            GL(0x18, WIN_AS_MAC(0x18))
 #define VALID_RESULT_OK        GL(0x40, 0x40) // Inventory::Display::ItemValidResult: bytes 0 and 0x3f

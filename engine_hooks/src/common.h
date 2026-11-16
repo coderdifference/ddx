@@ -729,6 +729,7 @@ typedef struct {
     Vec2 press_pos, release_pos;       // the last press's and release's position
     unsigned press_mods, release_mods; // UI_MOD_* held at the last press / release
 } UiMouseButton;
+bool ui_mouse_available(void);
 const UiMouseButton *ui_mouse(int button);
 Vec2 ui_mouse_pos(void);
 unsigned ui_modifiers(void);           // UI_MOD_* held now
@@ -765,6 +766,7 @@ void ui_confirm_yes_always_no(const char *text, UiConfirmFn fn, const void *data
 // ({"text": string id, "font", "colour", "width", "gap"}) and pictures ({"image": path, "size", "gap"}).
 void ui_confirm_styled(const char *section, const char *text, const UiConfirmOption *opts, int n, const void *data,
                        size_t len);
+const uint8_t *ui_confirm_queue_entry(const void *system, bool last);
 bool ui_confirm_busy(void); // a question dialog (the game's or ours) is up or queued
 // A "lines" block ({"lines": "<list name>", "font", "colour", "line_gap", "bullet": string id before each line,
 // "heading": string id, "heading_font",
@@ -1461,6 +1463,7 @@ typedef struct {
     } unequip;
 } StashTabDef;
 bool stash_tab_register(const StashTabDef *def);
+void stash_view_sort_on_add(bool (*enabled)(void)); // when an applied client requests sorting new stash items
 void stash_view_active(bool (*active)(void)); // when the tabs apply (default: always; several: each says so)
 // The tabs' and sort row's layout (tabs_key's entries: pos, size, spacing, icon_offset, open_offset, background,
 // strip_background, strip_pos, strip_size (a picture behind the tabs), sort_button_size, sort_row_reserved (places at
@@ -1471,9 +1474,11 @@ void stash_view_layout(UiLayout *tabs, const char *tabs_key, UiLayout *scroll, c
 // the item sold; after runs once the game's sale is done). Up to 4 each.
 void stash_view_on_panel(void (*before)(void *realm), void (*after)(void *realm));
 void stash_view_on_sell(void (*before)(void *item), void (*after)(void));
+void *stash_view_storage_slot(const void *iface, unsigned index); // physical slot while the grid is filtered
 const char *stash_view_tab(void); // the open tab's id (NULL: the stash is the game's)
 void stash_key_trinket_rarity(const uint8_t *item, StashKey *k, void *ud); // rarest first
 void stash_key_trinket_class(const uint8_t *item, StashKey *k, void *ud);  // by class (any first), then rarest
+void stash_view_listen(void);  // after clients register, before events_install
 void stash_view_install(void); // after the clients register; after ui_invgrid_install
 void cooldown_install(void);   // cooldown.c
 void paging_install(void);     // paging.c

@@ -88,7 +88,7 @@ int game_equipment_description(EquipmentRow *r, uint64_t colour, void (*line)(co
 bool game_inventory_full_swap(bool (*predicate)(const void *));
 void *game_inventory_cell_inventory(void *cell);
 void *game_inventory_cell_item(void *cell);
-void *game_stash_empty_cell(void *realm);
+void *game_stash_empty_cell(void *realm); // empty physical stash slot in the ABI expected by OnDrop
 bool ui_realm_header_split(const char *title, const char *blank, const char *texture, bool (*placement)(Vec2 *));
 
 // game_recruit.c

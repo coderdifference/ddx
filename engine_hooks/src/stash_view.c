@@ -2,8 +2,8 @@
 // in place of the game's single sorted grid. Clients register tabs (stash_tab_register: an icon, a tooltip string id,
 // which items it holds, up to STASH_MAX_SORTS sorts) and the stash shows them as tabs along its top edge, with the open
 // tab's sort buttons in the game's sort button row. An item belongs to the first tab (in registration order) that
-// claims it; a tab with no `has` takes every item no other tab claims. The storage itself is untouched: every item
-// stays in the one trinket storage, so a drop always lands in its own tab, whichever tab is open. With no tab
+// claims it; a tab with no `has` takes every item no other tab claims. Sorting rearranges items within the slots
+// occupied by that tab in the shared storage. A drop always lands in its own tab, whichever tab is open. With no tab
 // registered (or the client's active test false), the stash is the game's.
 //
 // The grid (TownUI::Panel::RealmInventory::PreChildrenShowInternal -> Inventory::Display::InventoryButtonGrid(
@@ -33,7 +33,7 @@
 // origin. The hook draws, at the first sort button and none of the others, the open tab's sorts, ending `reserved`
 // spacings left of sort_button_pos (the layout's sort_row_reserved: places kept clear at the row's right end, 1 for
 // the unequip button, below). Sort type -1: the game draws no
-// "current sort" overlay; our sorts never touch the storage's order.
+// "current sort" overlay; the chosen sort is applied on a click or when entering town.
 //
 // The unequip button: DrawSortAndUnequipButtons draws the game's "Unequip all trinkets" with
 // RealmInventory::DrawUnequipButton(vec2 pos) (a GUI_ImageButton at pos, N spacings left of sort_button_pos; texture
@@ -92,9 +92,15 @@ static ModsList g_all_mods;
 static Tab g_tabs[MAX_TABS];    // the campaign's
 static int g_tab_src[MAX_TABS]; // each one's index in g_all
 static int g_ntabs, g_tab;
+static bool g_sort_on_entry;
+static unsigned g_pending_sorts, g_arrival_sorts;
+static bool g_have_snapshot;
 static bool (*g_actives[MAX_CLIENTS])(void);
 static int g_nactives;
 static ModsList g_actives_mods;
+static bool (*g_sort_on_add[MAX_CLIENTS])(void);
+static ModsList g_sort_on_add_mods;
+static int g_nsort_on_add;
 static struct {
     UiLayout *tabs, *scroll;
     char key[48], scroll_key[48];
@@ -119,6 +125,9 @@ static void on_campaign(void) {
     for (int k = 0; k < g_ntabs; k++)
         g_all[g_tab_src[k]].sort = g_tabs[k].sort;
     g_ntabs = g_tab = 0;
+    g_sort_on_entry = true;
+    g_have_snapshot = false;
+    g_pending_sorts = g_arrival_sorts = 0;
     MODS_EACH(g_all_mods, true, i) {
         g_tab_src[g_ntabs] = i;
         g_tabs[g_ntabs++] = g_all[i];
@@ -126,6 +135,19 @@ static void on_campaign(void) {
     int l = mods_list_first(&g_layouts_mods);
     g_layout = l >= 0 ? g_layouts[l].tabs : NULL;
     g_key = l >= 0 ? g_layouts[l].key : "tabs";
+}
+
+static void on_raid_finish(HookContext *ctx, void *ud) {
+    (void)ctx;
+    (void)ud;
+    g_sort_on_entry = true;
+    g_have_snapshot = false;
+    g_pending_sorts = g_arrival_sorts = 0;
+}
+
+void stash_view_listen(void) {
+    if (g_nall)
+        hook_on("raid_finish", HOOK_AFTER, on_raid_finish, NULL);
 }
 
 static void watch_campaigns(void) {
@@ -145,6 +167,8 @@ static void (*g_transform_push)(void), (*g_transform_pop)(void);
 static void (*g_transform_translate)(const Vec2 *);
 static uint8_t *(*g_town_assets)(void);
 static uint8_t *(*g_slot_item)(void *inventory, unsigned slot);
+static void (*g_item_copy)(void *dst, const void *src);
+static void (*g_item_destroy)(void *item);
 static void **g_item_classes;
 static const uint8_t *(*g_item_class)(const void *, unsigned type, unsigned id);
 static const uint8_t *(*g_trinket_class)(unsigned id);
@@ -215,6 +239,11 @@ bool stash_tab_register(const StashTabDef *def) {
 void stash_view_active(bool (*active)(void)) {
     if (active && g_nactives < MAX_CLIENTS && mods_list_add(&g_actives_mods) >= 0)
         g_actives[g_nactives++] = active;
+}
+
+void stash_view_sort_on_add(bool (*enabled)(void)) {
+    if (enabled && g_nsort_on_add < MAX_CLIENTS && mods_list_add(&g_sort_on_add_mods) >= 0)
+        g_sort_on_add[g_nsort_on_add++] = enabled;
 }
 
 void stash_view_layout(UiLayout *tabs, const char *key, UiLayout *scroll, const char *scroll_key) {
@@ -296,7 +325,7 @@ void stash_key_trinket_class(const uint8_t *item, StashKey *k, void *ud) {
 // ---------------------------------------------------------------- the view
 typedef struct {
     StashKey key;
-    unsigned slot;
+    unsigned index;
 } Entry;
 static Entry g_entries[MAX_VIEW];
 
@@ -306,7 +335,7 @@ static int by_key(const void *pa, const void *pb) {
         if (a->key.k[i] != b->key.k[i])
             return a->key.k[i] < b->key.k[i] ? -1 : 1;
     int c = strcmp(a->key.name, b->key.name);
-    return c ? c : (int)a->slot - (int)b->slot;
+    return c ? c : (int)a->index - (int)b->index;
 }
 
 // the tab an item belongs to: the first that claims it, else the first with no test (-1: none)
@@ -324,28 +353,133 @@ static int tab_of(const uint8_t *item) {
     return rest;
 }
 
-// the open tab's items of the storage behind iface, in its order (g_view, g_view_slot, g_view_n)
-static void build_view(void *iface) {
-    void *inv = *(void **)((uint8_t *)iface + IFACE_SYSTEM);
-    void **b = *(void ***)((uint8_t *)iface + IFACE_SLOTS), **e = *(void ***)((uint8_t *)iface + IFACE_SLOTS + 8);
-    const Tab *t = &g_tabs[g_tab];
-    StashKeyFn key = t->nsorts ? t->def.sorts[t->sort].key : NULL;
+// Each slot interface still refers to its original storage slot. Move the contents of
+// only the slots belonging to this tab, using the game's copy constructor and destructor.
+static void sort_tab(void *inv, unsigned slots, int tab) {
+    static uint8_t *items[MAX_VIEW];
+    const Tab *t = &g_tabs[tab];
+    if (!t->nsorts)
+        return;
+    StashKeyFn key = t->def.sorts[t->sort].key;
     unsigned n = 0;
-    for (unsigned i = 0; b + i < e && n < MAX_VIEW; i++) {
+    for (unsigned i = 0; i < slots && n < MAX_VIEW; i++) {
         uint8_t *item = g_slot_item(inv, i);
-        if (!item || *(const int *)(item + ITEM_AMOUNT) <= 0 || tab_of(item) != g_tab)
+        if (!item || *(const int *)(item + ITEM_AMOUNT) <= 0 || tab_of(item) != tab)
             continue;
-        Entry *en = &g_entries[n++];
+        items[n] = item;
+        Entry *en = &g_entries[n];
         memset(&en->key, 0, sizeof en->key);
         snprintf(en->key.name, sizeof en->key.name, "%.64s", (const char *)item + ITEM_ID);
-        en->slot = i;
-        if (key)
-            key(item, &en->key, t->def.ud);
+        en->index = n++;
+        key(item, &en->key, t->def.ud);
     }
     qsort(g_entries, n, sizeof *g_entries, by_key);
     for (unsigned i = 0; i < n; i++) {
-        g_view[i] = b[g_entries[i].slot];
-        g_view_slot[i] = g_entries[i].slot;
+        if (g_entries[i].index == i)
+            continue;
+        // Follow one cycle of the permutation, retaining the first item's contents.
+        _Alignas(16) uint8_t first[ITEM_SIZE];
+        g_item_copy(first, items[i]);
+        unsigned dst = i;
+        for (unsigned src = g_entries[dst].index; src != i; src = g_entries[dst].index) {
+            g_item_destroy(items[dst]);
+            g_item_copy(items[dst], items[src]);
+            g_entries[dst].index = dst;
+            dst = src;
+        }
+        g_item_destroy(items[dst]);
+        g_item_copy(items[dst], first);
+        g_entries[dst].index = dst;
+        g_item_destroy(first);
+    }
+}
+
+typedef struct {
+    unsigned type, id;
+    int amount;
+} StashSlotState;
+
+static StashSlotState g_snapshot[MAX_VIEW];
+static unsigned g_snapshot_count;
+static void *g_snapshot_inventory;
+
+// Track arrivals independently of the visible tab. Counts also detect additions to an
+// existing stack. Remember the post-sort layout so our own moves never queue another sort.
+static void snapshot_stash(void *inv, unsigned slots, bool detect_arrivals) {
+    if (slots > MAX_VIEW)
+        slots = MAX_VIEW;
+    bool compare = detect_arrivals && g_have_snapshot && inv == g_snapshot_inventory;
+    for (unsigned i = 0; i < slots; i++) {
+        const uint8_t *item = g_slot_item(inv, i);
+        StashSlotState now = {0};
+        if (item && *(const int *)(item + ITEM_AMOUNT) > 0) {
+            now.amount = *(const int *)(item + ITEM_AMOUNT);
+            now.type = *(const unsigned *)(item + ITEM_TYPE_HASH);
+            now.id = *(const unsigned *)(item + ITEM_ID_HASH);
+            StashSlotState before = i < g_snapshot_count ? g_snapshot[i] : (StashSlotState){0};
+            if (compare && (now.amount > before.amount || now.type != before.type || now.id != before.id)) {
+                int tab = tab_of(item);
+                if (tab >= 0)
+                    g_arrival_sorts |= 1u << tab;
+            }
+        }
+        g_snapshot[i] = now;
+    }
+    g_snapshot_count = slots;
+    g_snapshot_inventory = inv;
+    g_have_snapshot = true;
+}
+
+static bool sort_on_add(void) {
+    MODS_EACH(g_sort_on_add_mods, false, i)
+        if (g_sort_on_add[i]())
+            return true;
+    return false;
+}
+
+static void apply_pending_sorts(void *iface) {
+    void *inv = *(void **)((uint8_t *)iface + IFACE_SYSTEM);
+    if (!inv)
+        return;
+    unsigned slots = g_slot_count(inv);
+    if (!slots)
+        return;
+
+    if (item_drag_current())
+        return;
+
+    bool arrivals = sort_on_add();
+    if (arrivals) {
+        snapshot_stash(inv, slots, !g_sort_on_entry);
+    } else {
+        g_have_snapshot = false;
+        g_arrival_sorts = 0;
+    }
+
+    unsigned pending = g_pending_sorts | g_arrival_sorts;
+    if (!g_sort_on_entry && !pending)
+        return;
+    for (int tab = 0; tab < g_ntabs; tab++)
+        if (g_sort_on_entry || (pending & (1u << tab)))
+            sort_tab(inv, slots, tab);
+    g_sort_on_entry = false;
+    g_pending_sorts = g_arrival_sorts = 0;
+    if (arrivals)
+        snapshot_stash(inv, slots, false);
+}
+
+// Filter the native slots in storage order so equipping, drops and sales remain visible immediately.
+static void build_view(void *iface) {
+    void *inv = *(void **)((uint8_t *)iface + IFACE_SYSTEM);
+    void **b = *(void ***)((uint8_t *)iface + IFACE_SLOTS), **e = *(void ***)((uint8_t *)iface + IFACE_SLOTS + 8);
+    unsigned n = 0;
+    unsigned slots = inv ? g_slot_count(inv) : 0;
+    for (unsigned i = 0; i < slots && b && b + i < e && n < MAX_VIEW; i++) {
+        uint8_t *item = g_slot_item(inv, i);
+        if (!item || *(const int *)(item + ITEM_AMOUNT) <= 0 || tab_of(item) != g_tab)
+            continue;
+        g_view[n] = b[i];
+        g_view_slot[n++] = i;
     }
     g_view_n = n;
 }
@@ -369,6 +503,14 @@ static void grid_begin(void *iface) {
     g_swapped = iface;
 }
 
+// Drop handling needs the physical slot even while the grid is showing the filtered vector.
+void *stash_view_storage_slot(const void *iface, unsigned index) {
+    void *const *const *slots = (void *const *const *)((const uint8_t *)iface + IFACE_SLOTS);
+    void *const *begin = iface == g_swapped ? g_saved[0] : slots[0];
+    void *const *end = iface == g_swapped ? g_saved[1] : slots[1];
+    return begin && index < (size_t)(end - begin) ? begin[index] : NULL;
+}
+
 static void grid_end(void *iface, void *hovered) {
     (void)hovered;
     if (!g_swapped || iface != g_swapped)
@@ -388,6 +530,7 @@ static void prepare(void *realm) {
         return;
     void *iface = *(void **)((uint8_t *)realm + REALM_INTERFACE);
     if (iface) {
+        apply_pending_sorts(iface);
         build_view(iface); // the count for the scroll range; the grid rebuilds as it draws
         *(unsigned *)((uint8_t *)realm + REALM_ITEM_COUNT) = g_view_n;
     }
@@ -437,8 +580,10 @@ static void on_tab(const uint8_t *data) {
 }
 
 static void on_sort(const uint8_t *data) {
-    if (data[0] < g_tabs[g_tab].nsorts)
+    if (data[0] < g_tabs[g_tab].nsorts) {
         g_tabs[g_tab].sort = data[0];
+        g_pending_sorts |= 1u << g_tab;
+    }
 }
 
 // a button drawn by the game's DrawSortButton at pos (current transform): its tooltip and click are the game's
@@ -754,6 +899,9 @@ void stash_view_install(void) {
     if (!g_nall && !g_npanel && !g_nsell)
         return; // no clients: the stash is the game's
     g_slot_item = (uint8_t *(*)(void *, unsigned))sym("_ZN9Inventory6System20GetItemFromSlotIndexEj");
+    g_slot_count = (unsigned (*)(const void *))sym("_ZNK9Inventory6System17GetTotalSlotCountEv");
+    g_item_copy = (void (*)(void *, const void *))sym("_ZN9Inventory4ItemC2ERKS0_");
+    g_item_destroy = (void (*)(void *))sym("_ZN9Inventory4ItemD1Ev");
     g_item_classes = (void **)sym("_ZN9Inventory11SystemClass10s_InstanceE");
     g_item_class =
         (const uint8_t *(*)(const void *, unsigned, unsigned))sym("_ZNK9Inventory11SystemClass12GetItemClassEjj");
@@ -783,7 +931,7 @@ void stash_view_install(void) {
         logf_("stash view: no tabs, panel and sale clients only");
         return;
     }
-    if (!o_realm || !o_sell || !ui_invgrid_ready()) {
+    if (!o_realm || !o_sell || !ui_invgrid_ready() || !g_slot_count || !g_item_copy || !g_item_destroy) {
         logf_("stash view: hooks missing, the stash keeps its own order");
         return;
     }
@@ -805,7 +953,6 @@ void stash_view_install(void) {
     g_campaign = (void *(*)(void))sym("_ZN8Campaign7CurrentEv");
     g_roster = (void *(*)(void))sym("_ZN8Campaign13CurrentRosterEv");
     g_trinket_storage = (void *(*)(void *, int))sym("_ZN6Estate6System17GetTrinketStorageENS0_19ETrinketStorageTypeE");
-    g_slot_count = (unsigned (*)(const void *))sym("_ZNK9Inventory6System17GetTotalSlotCountEv");
     g_add_copy = (void (*)(void *, const void *))sym("_ZN9Inventory6System13AddCopyOfItemEPKNS_4ItemE");
     g_remove_slot_item = (void (*)(void *, unsigned, int))sym("_ZN9Inventory6System14RemoveSlotItemEji");
     g_update_trinket_buffs = (void (*)(void *))sym("_ZN5Actor18UpdateTrinketBuffsEv");

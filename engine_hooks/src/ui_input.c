@@ -94,6 +94,10 @@ static void sample(void) {
     }
 }
 
+bool ui_mouse_available(void) {
+    return g_sdl_mouse && g_input_mouse && g_canvas_to_local;
+}
+
 const UiMouseButton *ui_mouse(int button) {
     static const UiMouseButton none;
     ensure();

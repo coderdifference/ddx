@@ -97,6 +97,27 @@ static void picked(const uint8_t *d) {
         p.fns[d[1]](p.keys[d[1]], p.data);
 }
 
+const uint8_t *ui_confirm_queue_entry(const void *system, bool last) {
+    const uint8_t *sys = system;
+    if (!sys)
+        return NULL;
+#ifdef _WIN32
+    // PushEntry (0x7c7200): select the block at (offset + count) & (map_size - 1).
+    size_t count = *(const size_t *)(sys + SYS_ENTRY_COUNT);
+    size_t map_size = *(const size_t *)(sys + SYS_ENTRY_MAP_SIZE);
+    const uint8_t *const *map = *(const uint8_t *const *const *)(sys + SYS_ENTRY_MAP);
+    if (!count || !map_size || !map)
+        return NULL;
+    size_t offset = *(const size_t *)(sys + SYS_ENTRY_OFFSET);
+    return map[(offset + (last ? count - 1 : 0)) & (map_size - 1)];
+#else
+    const uint8_t *const *entries = (const uint8_t *const *)(sys + SYS_ENTRIES);
+    if (entries[0] == entries[1])
+        return NULL;
+    return last ? entries[1] - ENTRY_QUEUED : entries[0];
+#endif
+}
+
 void ui_confirm_styled(const char *section, const char *text, const UiConfirmOption *opts, int n, const void *data,
                        size_t len) {
     resolve();
@@ -145,9 +166,9 @@ void ui_confirm_styled(const char *section, const char *text, const UiConfirmOpt
     v[2] = a + n * ANSWER_SIZE;
     uint8_t *sys = g_dialogs();
     g_push_entry(sys, p);
-    uint8_t *const *ev = (uint8_t *const *)(sys + SYS_ENTRIES); // ours is the queue's last entry now
-    if (ev[1] - ev[0] >= ENTRY_QUEUED)
-        pd->answers = *(const uint8_t *const *)(ev[1] - ENTRY_QUEUED + E_ANSWERS);
+    const uint8_t *queued = ui_confirm_queue_entry(sys, true);
+    if (queued)
+        pd->answers = *(const uint8_t *const *)(queued + E_ANSWERS);
     g_entry_dtor(p); // frees the answers (operator delete) and its own members
     free(p);
 }
@@ -160,9 +181,7 @@ bool ui_confirm_busy(void) {
     resolve();
     if (!g_dialogs)
         return false;
-    const uint8_t *sys = g_dialogs();
-    uint8_t *const *ev = (uint8_t *const *)(sys + SYS_ENTRIES);
-    return sys && ev[0] != ev[1];
+    return ui_confirm_queue_entry(g_dialogs(), false) != NULL;
 }
 
 void ui_confirm_yes_always_no(const char *text, UiConfirmFn fn, const void *data, size_t len) {
@@ -197,11 +216,11 @@ static const uint8_t *back_texture(const uint8_t *entry) {
 // A click: {System*, Answer*} (the answers' buffer stays put while its entry is queued). Taken only while the answer
 // still belongs to the front entry and nothing is closing (two clicks in a frame pick once).
 static bool front_has(uint8_t *sys, const uint8_t *answer) {
-    uint8_t *const *ev = (uint8_t *const *)(sys + SYS_ENTRIES);
-    if (ev[0] == ev[1] || *(const int *)(sys + SYS_CLOSING) > 0)
+    const uint8_t *front = ui_confirm_queue_entry(sys, false);
+    if (!front || *(const int *)(sys + SYS_CLOSING) > 0)
         return false;
-    const uint8_t *const *av = (const uint8_t *const *)(ev[0] + E_ANSWERS);
-    return answer >= av[0] && answer < av[1];
+    const uint8_t *const *av = (const uint8_t *const *)(front + E_ANSWERS);
+    return (uintptr_t)answer >= (uintptr_t)av[0] && (uintptr_t)answer < (uintptr_t)av[1];
 }
 
 static void pick(uint8_t *sys, const uint8_t *answer) {
@@ -211,6 +230,7 @@ static void pick(uint8_t *sys, const uint8_t *answer) {
     g_close_entry(sys);
 }
 
+#ifndef _WIN32
 static void on_click(const uint8_t *d) {
     uint8_t *sys;
     const uint8_t *answer;
@@ -225,6 +245,21 @@ static void on_back(const uint8_t *d) {
     if (*(const int *)(sys + SYS_CLOSING) <= 0)
         g_backout(sys);
 }
+
+#else
+// The native Windows confirmation uses GUI_HotSpot. Use the same SDL mouse
+// input as the mod menu for the custom rectangles, with a press and release
+// on the same control of the same dialog.
+static const uint8_t *g_mouse_entry;
+static const uint8_t *g_mouse_answers;
+static int g_mouse_target = -1;
+
+static bool dialog_click(const UiMouseButton *mouse, bool hover, int target) {
+    if (hover && mouse->pressed)
+        g_mouse_target = target;
+    return hover && mouse->released && g_mouse_target == target;
+}
+#endif
 
 // The layout section of the entry whose answers these are: ours carry one, every other dialog is "confirm".
 static const char *entry_section(const uint8_t *answers) {
@@ -364,10 +399,35 @@ static void h_show_entry(void *sys_, const uint8_t *entry) {
     int n = (int)((av[1] - av[0]) / ANSWER_SIZE);
     UiLayout *l = ui_layout_mod("dialog.layout.json");
     g_sec = n >= 1 ? entry_section(av[0]) : "confirm";
+#ifdef _WIN32
+    if (entry != g_mouse_entry || av[0] != g_mouse_answers) {
+        g_mouse_entry = entry;
+        g_mouse_answers = av[0];
+        g_mouse_target = -1;
+    }
+#endif
     // the frame's art is the library package's: the game has it only while a campaign applies the package (not on
     // the campaign select screen), so the game draws its own dialog otherwise
     if (n < 1 || !l || !mods_package_applied() || (g_using_controller && g_using_controller()) ||
+#ifdef _WIN32
+        !ui_mouse_available() ||
+#endif
         !ui_layout_num(l, lk(l, "enabled"), 1)) {
+#ifdef _WIN32
+        g_mouse_target = -1;
+#endif
+        o_show_entry(sys, entry);
+        return;
+    }
+    uint8_t hover[16];
+    // The styled answer buttons use this texture. Fall back before drawing if it cannot load,
+    // so a missing hover asset does not leave visible answers without click targets.
+    if (!ui_texture(ui_layout_str(l, lk(l, "button.hover"),
+                                 "shared/confirm_dialog/confirm_dialog.answer_text_selected_overlay.png"),
+                    hover)) {
+#ifdef _WIN32
+        g_mouse_target = -1;
+#endif
         o_show_entry(sys, entry);
         return;
     }
@@ -412,24 +472,33 @@ static void h_show_entry(void *sys_, const uint8_t *entry) {
     else if (text[0])
         ui_text_anchored((Vec2){cx, at.y + top + bh_}, text, qf, qc, 1, tw);
 
-    uint8_t hover[16];
-    bool have_hover = ui_texture(ui_layout_str(l, lk(l, "button.hover"),
-                                               "shared/confirm_dialog/confirm_dialog.answer_text_selected_overlay.png"),
-                                 hover);
     float x = cx - row / 2, y = at.y + size.y - bottom - bh, tdy = ui_layout_num(l, lk(l, "button.text_dy"), 0);
     float hpad = ui_layout_num(l, lk(l, "button.hover_pad_y"), 8); // the bar (and its click area) past the row
 
+#ifdef _WIN32
+    const UiMouseButton *mouse = ui_mouse(UI_MOUSE_LEFT);
+    const uint8_t *clicked_answer = NULL;
+    bool clicked_back = false;
+    if (mouse->pressed)
+        g_mouse_target = -1;
+#endif
     for (int i = 0; i < n; i++) {
         const uint8_t *answer = av[0] + i * ANSWER_SIZE;
         Vec2 pos = {x, y - hpad}, bs = {bw[i], bh + 2 * hpad};
+        bool hovered = ui_mouse_in(pos, bs);
+#ifdef _WIN32
+        if (hovered)
+            ui_image_sized(pos, hover, bs);
+        if (dialog_click(mouse, hovered, i))
+            clicked_answer = answer;
+#else
         uint8_t d[16];
         memcpy(d, &sys, 8);
         memcpy(d + 8, &answer, 8);
-        if (have_hover) {
-            ui_colour(ui_mouse_in(pos, bs) ? 0xFFFFFFFFu : 0); // the bar shows on the hovered button only
-            ui_button_sized(pos, bs, hover, BUTTON_ID + (unsigned)i, true, on_click, d, sizeof d);
-            ui_colour(0xFFFFFFFFu);
-        }
+        ui_colour(hovered ? 0xFFFFFFFFu : 0); // the bar shows on the hovered button only
+        ui_button_sized(pos, bs, hover, BUTTON_ID + (unsigned)i, true, on_click, d, sizeof d);
+        ui_colour(0xFFFFFFFFu);
+#endif
         ui_text_anchored((Vec2){x + bw[i] / 2, y + bh / 2 + tdy}, (const char *)answer, af, ac, 4, 0);
         x += bw[i] + bgap;
     }
@@ -437,11 +506,30 @@ static void h_show_entry(void *sys_, const uint8_t *entry) {
     if (tex) { // the game's back button
         Vec2 ts, off = ui_layout_vec2(l, lk(l, "back.offset"), (Vec2){-20, 20});
         if (ui_texture_size(tex, &ts)) {
+            Vec2 pos = {at.x + size.x + off.x - ts.x, at.y + off.y};
+#ifdef _WIN32
+            ui_image(pos, tex);
+            clicked_back = dialog_click(mouse, ui_mouse_in(pos, ts), n);
+#else
             uint8_t d[8];
             memcpy(d, &sys, 8);
-            ui_button((Vec2){at.x + size.x + off.x - ts.x, at.y + off.y}, tex, 0x6d62636bu, true, on_back, d, sizeof d);
+            ui_button(pos, tex, 0x6d62636bu, true, on_back, d, sizeof d);
+#endif
         }
     }
+
+#ifdef _WIN32
+    if (mouse->released)
+        g_mouse_target = -1;
+    if (clicked_answer) {
+        pick(sys, clicked_answer);
+        return;
+    }
+    if (clicked_back && *(const int *)(sys + SYS_CLOSING) <= 0) {
+        g_backout(sys);
+        return;
+    }
+#endif
 
     // the game's keys: one answer takes Enter, keypad Enter or Esc; a back-out takes Esc
     if (!g_key_pressed)
